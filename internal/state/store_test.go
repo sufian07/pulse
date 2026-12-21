@@ -134,3 +134,25 @@ func TestChangedWakesAWaiter(t *testing.T) {
 		t.Error("nothing was signalled")
 	}
 }
+
+func TestTargetsNoLongerWatchedAreForgotten(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pulse.json")
+	store := open(t, path)
+	record(t, store, "shop", down, nil)
+	record(t, store, "old", down, &alert.Event{ID: "a1", Target: "old"})
+
+	if err := store.Keep([]string{"shop"}); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := open(t, path)
+	if _, ok := reopened.Target("old"); ok {
+		t.Error("a removed target kept its state")
+	}
+	if _, ok := reopened.Target("shop"); !ok {
+		t.Error("a watched target lost its state")
+	}
+	if _, ok := reopened.Next(); !ok {
+		t.Error("an alert already raised must still go out")
+	}
+}

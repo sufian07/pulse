@@ -77,3 +77,37 @@ func TestReadRejectsMistakes(t *testing.T) {
 		})
 	}
 }
+
+func TestHooklineSettings(t *testing.T) {
+	const url, secret = "https://hookline.test/in/token", "s3cret"
+	tests := []struct {
+		name, url, secret string
+		wantURL           string
+		wantErr           string
+	}{
+		{"both", url, secret, url, ""},
+		{"neither turns alerts off", "", "", "", ""},
+		{"line breaks pasted along are ignored", url + "\r\n", secret + "\n", url, ""},
+		{"only the address", url, "", "", "PULSE_HOOKLINE_SECRET"},
+		{"only the secret", "", secret, "", "PULSE_HOOKLINE_URL"},
+		{"plain http to another machine", "http://hookline.test/in/token", secret, "", "https"},
+		{"plain http to this machine", "http://localhost:3000/in/token", secret, "http://localhost:3000/in/token", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := map[string]string{"PULSE_HOOKLINE_URL": tt.url, "PULSE_HOOKLINE_SECRET": tt.secret}
+
+			got, err := config.HooklineFromEnv(func(key string) string { return env[key] })
+
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) || strings.Contains(err.Error(), "token") {
+					t.Errorf("error = %v, want it to mention %q and no token", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got.URL != tt.wantURL || (got.URL != "" && got.Secret != secret) {
+				t.Errorf("got %+v, %v", got, err)
+			}
+		})
+	}
+}
