@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Vet, tests with the race detector, vulnerabilities
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -race -shuffle=on -cover ./...
+      - name: Repeat the concurrent tests
+        run: go test -race -count=20 ./internal/scheduler
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: Build a static binary and check a real site
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pulse ./cmd/pulse
+          file pulse | grep -q "statically linked"
+          echo '{"targets":[{"name":"example","url":"https://example.com"}]}' > ci.json
+          ./pulse -config ci.json -once
+      - name: Watch, then shut down cleanly on SIGTERM
+        shell: bash # pipefail: Pulse must exit 0
+        run: |
+          timeout --preserve-status --signal=TERM 5 ./pulse -config ci.json | tee watch.log
+          grep -q 'to=up' watch.log
+          grep -q 'msg=stopped' watch.log
