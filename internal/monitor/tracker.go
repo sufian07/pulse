@@ -2,6 +2,8 @@
 package monitor
 
 import (
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/sufian07/pulse/internal/check"
@@ -16,8 +18,26 @@ const (
 	Down
 )
 
-func (s State) String() string {
-	return [...]string{"unknown", "up", "degraded", "down"}[s]
+var stateNames = []string{"unknown", "up", "degraded", "down"}
+
+func (s State) String() string { return stateNames[s] }
+
+func (s State) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+
+func (s *State) UnmarshalText(text []byte) error {
+	index := slices.Index(stateNames, string(text))
+	if index < 0 {
+		return fmt.Errorf("unknown state %q", text)
+	}
+	*s = State(index)
+	return nil
+}
+
+// Snapshot is what must survive a restart. Streaks are not part of it: after a
+// restart, a change of state has to be proven again.
+type Snapshot struct {
+	State State     `json:"state"`
+	Since time.Time `json:"since"`
 }
 
 // Rules say how many results in a row it takes to change state, which is what
@@ -64,7 +84,12 @@ func NewTracker(rules Rules) *Tracker {
 	return &Tracker{rules: rules}
 }
 
-func (t *Tracker) State() State { return t.state }
+// RestoreTracker continues from a snapshot.
+func RestoreTracker(rules Rules, snapshot Snapshot) *Tracker {
+	return &Tracker{rules: rules, state: snapshot.State, since: snapshot.Since}
+}
+
+func (t *Tracker) Snapshot() Snapshot { return Snapshot{State: t.state, Since: t.since} }
 
 // Observe takes the next result and reports whether the state changed.
 func (t *Tracker) Observe(result check.Result) (Transition, bool) {

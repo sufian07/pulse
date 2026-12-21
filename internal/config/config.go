@@ -22,9 +22,10 @@ const (
 )
 
 type Config struct {
-	Workers int
-	Rules   monitor.Rules
-	Targets []check.Target
+	Workers   int
+	Rules     monitor.Rules
+	Targets   []check.Target
+	StateFile string // empty: state is lost at restart
 }
 
 // The file format, kept apart from the types the rest of the program uses.
@@ -35,7 +36,8 @@ type file struct {
 		SlowAfter    int `json:"slow_after"`
 		RecoverAfter int `json:"recover_after"`
 	} `json:"rules"`
-	Targets []target `json:"targets"`
+	Targets   []target `json:"targets"`
+	StateFile string   `json:"state_file"`
 }
 
 type target struct {
@@ -77,7 +79,8 @@ func Read(r io.Reader) (Config, error) {
 		return value
 	}
 	config := Config{
-		Workers: positive("workers", f.Workers, defaultWorkers),
+		StateFile: f.StateFile,
+		Workers:   positive("workers", f.Workers, defaultWorkers),
 		Rules: monitor.Rules{
 			FailAfter:    positive("rules.fail_after", f.Rules.FailAfter, 3),
 			SlowAfter:    positive("rules.slow_after", f.Rules.SlowAfter, 3),
