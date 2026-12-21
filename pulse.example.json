@@ -1,4 +1,5 @@
 {
+  "listen": "127.0.0.1:8080",
   "state_file": "pulse-state.json",
   "workers": 10,
   "rules": { "fail_after": 3, "slow_after": 3, "recover_after": 2 },

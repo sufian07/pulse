@@ -6,7 +6,9 @@ An uptime checker in Go. It watches web addresses on a schedule and reports when
 
 One binary, standard library only.
 
-Status: checking, saved state and alerts through [Hookline](https://github.com/sufian07/hookline) work. A status page with metrics is next.
+It remembers outages across restarts, sends alerts through [Hookline](https://github.com/sufian07/hookline), and serves a status page and Prometheus metrics.
+
+![The status page, showing one target up, one slow, one unreliable and one down](docs/status-page.jpg)
 
 ## Try it
 
@@ -22,6 +24,7 @@ go build ./cmd/pulse
 
 ```json
 {
+  "listen": "127.0.0.1:8080",
   "state_file": "pulse-state.json",
   "workers": 10,
   "rules": { "fail_after": 3, "slow_after": 3, "recover_after": 2 },
@@ -33,6 +36,7 @@ go build ./cmd/pulse
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `listen` | none | Address of the status page, such as `127.0.0.1:8080`, or `:8080` for every network |
 | `state_file` | none | Where to remember state between runs. Without it, every restart starts from nothing |
 | `workers` | 10 | Most checks running at once |
 | `rules.fail_after` | 3 | Failures in a row before a target is **down** |
@@ -74,6 +78,21 @@ The event type is `target.down`, `target.degraded` or `target.up`. The body look
 - **Never out of order:** an alert that cannot be sent holds up the ones behind it. "Up" arriving before its "down" would be worse than arriving late. Waits between tries grow from 1 second to 5 minutes.
 - **Restarts are quiet:** with a `state_file`, an outage that was already reported is not reported again, and its length counts from before the restart.
 
+## Status page and metrics
+
+With `listen` set, Pulse serves:
+
+| Path | What |
+|---|---|
+| `/` | A status page with the last 60 checks of each target. No JavaScript |
+| `/api/status` | The same as JSON |
+| `/metrics` | Prometheus metrics: `pulse_target_up`, `pulse_target_degraded`, `pulse_checks_total`, `pulse_check_duration_seconds` and `pulse_alerts_pending` |
+| `/healthz` | Whether Pulse itself keeps checking: 503 if a target has gone unchecked for more than two intervals and a timeout |
+
+There is no login, so anyone who can reach the address can read it. For that reason, none of these show target addresses or error texts, which can name internal hosts; those are only in the log. Target names are shown.
+
+The page counts since the last restart. Only the current state and unsent alerts are saved.
+
 ## Design
 
 ```mermaid
@@ -85,6 +104,7 @@ flowchart LR
   R --> T[Tracker per target]
   T -->|state + alert, one write| F[(State file)]
   F --> D[Dispatcher] -->|signed| H[Hookline]
+  T --> B[Board] --> P[Page, JSON, metrics]
 ```
 
 - **Fixed worker pool:** many targets share a few workers, so a burst of slow sites cannot open unlimited connections.
@@ -101,4 +121,4 @@ flowchart LR
 go test -race ./...
 ```
 
-The scheduler's tests use `testing/synctest`, which gives them a fake clock: ten minutes of 500 checks a minute run in well under a second, with the same result every time. CI also runs `go vet`, `govulncheck`, the race detector, and the built binary against a real site.
+The scheduler's tests use `testing/synctest`, which gives them a fake clock: ten minutes of 500 checks a minute run in well under a second, with the same result every time. CI also runs `go vet`, `govulncheck`, the race detector, the built binary against a real site, and Prometheus's own `promtool` on the metrics.
