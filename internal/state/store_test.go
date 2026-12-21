@@ -9,6 +9,7 @@ import (
 	"github.com/sufian07/pulse/internal/alert"
 	"github.com/sufian07/pulse/internal/monitor"
 	"github.com/sufian07/pulse/internal/state"
+	"github.com/sufian07/pulse/internal/status"
 )
 
 var down = state.Target{
@@ -154,5 +155,19 @@ func TestTargetsNoLongerWatchedAreForgotten(t *testing.T) {
 	}
 	if _, ok := reopened.Next(); !ok {
 		t.Error("an alert already raised must still go out")
+	}
+}
+
+func TestHistorySurvivesARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pulse.json")
+	store := open(t, path)
+	point := status.Point{At: down.Since, OK: true, Slow: true, Latency: 1234 * time.Millisecond}
+
+	if err := store.SaveHistory(map[string][]status.Point{"shop": {point}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := open(t, path).History("shop"); len(got) != 1 || got[0] != point {
+		t.Errorf("history = %+v", got)
 	}
 }

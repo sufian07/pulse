@@ -85,3 +85,34 @@ func TestOverdue(t *testing.T) {
 		t.Errorf("overdue after 3 minutes: %v, want shop", got)
 	}
 }
+
+func TestRestoredHistoryContinues(t *testing.T) {
+	before := status.NewBoard([]check.Target{shop}, start)
+	before.Observe("shop", check.Result{At: start, OK: false, Latency: time.Second}, up(start))
+	after := status.NewBoard([]check.Target{shop}, start.Add(time.Hour))
+
+	after.RestoreHistory("shop", before.View()[0].History)
+	after.Observe("shop", check.Result{At: start.Add(time.Hour), OK: true}, up(start))
+
+	got := after.View()[0]
+	if len(got.History) != 2 || got.History[0].OK || !got.History[1].OK {
+		t.Errorf("history = %+v", got.History)
+	}
+	// Totals are counters for Prometheus, which expects them to restart from zero.
+	if got.Checks != 1 {
+		t.Errorf("checks = %d, want 1", got.Checks)
+	}
+	if overdue := after.Overdue(start.Add(time.Hour + time.Minute)); len(overdue) != 0 {
+		t.Errorf("overdue = %v right after a restart", overdue)
+	}
+}
+
+func TestRestoredHistoryIsLimited(t *testing.T) {
+	board := status.NewBoard([]check.Target{shop}, start)
+
+	board.RestoreHistory("shop", make([]status.Point, status.HistoryLength*2))
+
+	if got := len(board.View()[0].History); got != status.HistoryLength {
+		t.Errorf("restored %d results, want %d", got, status.HistoryLength)
+	}
+}
