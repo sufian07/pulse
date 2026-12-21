@@ -18,7 +18,7 @@ go build ./cmd/pulse
 ./pulse -config pulse.example.json         # keep watching, log changes
 ```
 
-`-once` exits with 1 if any target failed, so it also works in scripts and CI. A mistake in the configuration exits with 2.
+`-for 5m` stops after that long. `-once` exits with 1 if any target failed, so it also works in scripts and CI. A mistake in the configuration exits with 2.
 
 ## Configuration
 
@@ -91,7 +91,20 @@ With `listen` set, Pulse serves:
 
 There is no login, so anyone who can reach the address can read it. For that reason, none of these show target addresses or error texts, which can name internal hosts; those are only in the log. Target names are shown.
 
-The page counts since the last restart. Only the current state and unsent alerts are saved.
+With a `state_file`, the last 60 checks survive a clean restart too. The counters in `/metrics` start again from zero, as Prometheus expects.
+
+`-export DIR` writes the page, its style sheet and `status.json` to a directory when Pulse stops, for any static web host.
+
+## Running it without a server
+
+[`watch.yml`](.github/workflows/watch.yml) runs Pulse as a scheduled GitHub Actions job, watching [Hookline](https://github.com/sufian07/hookline) and [Ledgerline](https://github.com/sufian07/ledgerline) every 3 hours. It shows how short runs add up:
+
+- **Each run watches for 5 minutes** (`-for 5m`), because one check cannot tell an outage from a lost request.
+- **State passes from run to run** in the Actions cache: what is down, since when, which alerts are unsent, and recent history.
+- **Someone always hears about it:** if an alert cannot be sent, for example because Hookline itself is down, the job fails, and GitHub sends an email. Without any alerts set up, it fails when a target is down.
+- **Every 3 hours, on purpose:** the watched services are on a free plan that shares 750 hours a month, and each visit keeps them awake for at least 15 minutes. Checking every 30 minutes would use nearly all of it.
+
+The trade-off is time: an outage can go unnoticed for up to 3 hours, and GitHub may start scheduled jobs late, or pause them after 60 days without activity in the repository. To notice within minutes, run Pulse on a machine that stays on.
 
 ## Design
 
@@ -112,7 +125,7 @@ flowchart LR
 - **Spread start:** first checks are spread over the interval instead of all firing together.
 - **Clean shutdown:** on Ctrl+C or SIGTERM, nothing new starts, running checks finish, and their results count.
 - **Pure state rules:** the tracker does no I/O and reads no clock, so its behaviour depends only on the results it is given.
-- **A file, not a database:** Pulse is the only writer and saves only when something changes. The file is replaced in one step, so a crash leaves the old version or the new one, never half of each.
+- **A file, not a database:** Pulse is the only writer, and saves when a state or an alert changes and when it stops. The file is replaced in one step, so a crash leaves the old version or the new one, never half of each.
 - **Honest outage length:** an outage is measured from its first failed check, not from when it was declared.
 
 ## Tests

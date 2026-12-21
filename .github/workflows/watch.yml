@@ -68,17 +68,8 @@ jobs:
         with:
           path: site
 
-      # A failed run makes GitHub send an email, which covers what Hookline cannot:
-      # having no alerts set up, and Hookline itself being down.
       - name: Fail if something is wrong and nobody was told
-        run: |
-          if [ -z "$PULSE_HOOKLINE_URL" ]; then
-            down=$(jq -r '[.targets[] | select(.state == "down") | .name] | join(", ")' site/status.json)
-            if [ -n "$down" ]; then echo "::error::Down: $down"; exit 1; fi
-          else
-            unsent=$(jq '.pending_alerts // [] | length' state/pulse.json)
-            if [ "$unsent" -gt 0 ]; then echo "::error::$unsent alerts could not be sent"; exit 1; fi
-          fi
+        run: deploy/check-reported.sh site/status.json state/pulse.json
 
   publish:
     name: Publish the status page
