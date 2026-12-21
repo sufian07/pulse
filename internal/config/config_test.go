@@ -66,6 +66,7 @@ func TestReadRejectsMistakes(t *testing.T) {
 		{"timeout longer than interval", one(`, "interval": "5s", "timeout": "6s"`), "longer than its interval"},
 		{"impossible status", one(`, "expect_status": 20`), "expect_status"},
 		{"negative rule", `{"rules": {"fail_after": -1}, "targets": [{"name": "a", "url": "https://a.test"}]}`, "fail_after"},
+		{"bad listen address", `{"listen": "8080", "targets": [{"name": "a", "url": "https://a.test"}]}`, "listen"},
 		{"not JSON", `targets:`, "invalid"},
 	}
 	for _, tt := range tests {
