@@ -1,0 +1,27 @@
+{
+  "workers": 10,
+  "rules": { "fail_after": 3, "slow_after": 3, "recover_after": 2 },
+  "targets": [
+    {
+      "name": "hookline",
+      "url": "https://hookline-twph.onrender.com/up",
+      "interval": "30m",
+      "timeout": "90s",
+      "slow_after": "3s"
+    },
+    {
+      "name": "ledgerline",
+      "url": "https://ledgerline-5omj.onrender.com/health",
+      "interval": "30m",
+      "timeout": "90s",
+      "slow_after": "3s"
+    },
+    {
+      "name": "ledgerline needs an API key",
+      "url": "https://ledgerline-5omj.onrender.com/v1/accounts",
+      "interval": "30m",
+      "timeout": "90s",
+      "expect_status": 401
+    }
+  ]
+}
