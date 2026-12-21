@@ -49,7 +49,9 @@ func TestReadUsesGivenValues(t *testing.T) {
 }
 
 func TestReadRejectsMistakes(t *testing.T) {
-	one := func(fields string) string { return `{"targets": [{"name": "a", "url": "https://a.test"` + fields + `}]}` }
+	one := func(fields string) string {
+		return `{"targets": [{"name": "a", "url": "https://a.test"` + fields + `}]}`
+	}
 	tests := []struct {
 		name, input, want string
 	}{
