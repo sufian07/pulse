@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"time"
 
@@ -26,6 +27,7 @@ type Config struct {
 	Rules     monitor.Rules
 	Targets   []check.Target
 	StateFile string // empty: state is lost at restart
+	Listen    string // address of the status page; empty: no page
 }
 
 // The file format, kept apart from the types the rest of the program uses.
@@ -38,6 +40,7 @@ type file struct {
 	} `json:"rules"`
 	Targets   []target `json:"targets"`
 	StateFile string   `json:"state_file"`
+	Listen    string   `json:"listen"`
 }
 
 type target struct {
@@ -80,6 +83,7 @@ func Read(r io.Reader) (Config, error) {
 	}
 	config := Config{
 		StateFile: f.StateFile,
+		Listen:    f.Listen,
 		Workers:   positive("workers", f.Workers, defaultWorkers),
 		Rules: monitor.Rules{
 			FailAfter:    positive("rules.fail_after", f.Rules.FailAfter, 3),
@@ -88,6 +92,11 @@ func Read(r io.Reader) (Config, error) {
 		},
 	}
 
+	if f.Listen != "" {
+		if _, _, err := net.SplitHostPort(f.Listen); err != nil {
+			problems = append(problems, errors.New(`listen must look like "127.0.0.1:8080", or ":8080" for every network`))
+		}
+	}
 	if len(f.Targets) == 0 {
 		problems = append(problems, errors.New("add at least one target"))
 	}

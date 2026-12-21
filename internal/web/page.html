@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="30">
+<title>{{.Summary}} · Pulse</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header class="summary {{.State}}">
+    <h1>{{.Summary}}</h1>
+    <p>Updated {{.Updated}}. This page refreshes every 30 seconds.</p>
+  </header>
+  <ul class="targets">
+    {{- range .Targets}}
+    <li>
+      <div class="line">
+        <h2>{{.Name}}</h2>
+        <span class="state {{.State}}">{{.Label}}{{with .For}} for {{.}}{{end}}</span>
+      </div>
+      {{- if .Bars}}
+      <div class="bars" role="img" aria-label="{{.SuccessRate}}">
+        {{- range .Bars}}<i class="{{.Kind}}" title="{{.Title}}"></i>{{end -}}
+      </div>
+      <p class="details">
+        <span>{{.SuccessRate}}</span>
+        <span>{{.Latency}}, checked {{.LastCheck}}</span>
+      </p>
+      {{- else}}
+      <p class="details"><span>Not checked yet</span></p>
+      {{- end}}
+    </li>
+    {{- end}}
+  </ul>
+  <footer><a href="/api/status">JSON</a> · <a href="/metrics">Metrics</a></footer>
+</main>
+</body>
+</html>

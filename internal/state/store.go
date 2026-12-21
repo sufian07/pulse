@@ -101,6 +101,13 @@ func (s *Store) Next() (alert.Event, bool) {
 	return s.data.Pending[0], true
 }
 
+// Pending counts the alerts still to be sent.
+func (s *Store) Pending() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.data.Pending)
+}
+
 // Done removes an alert that needs no more sending.
 func (s *Store) Done(id string) error {
 	return s.update(func(data *contents) {

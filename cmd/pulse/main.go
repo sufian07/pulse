@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"sync"
@@ -61,6 +62,12 @@ func run(ctx context.Context, path string, once bool, out io.Writer) (healthy bo
 	}
 	if hookline.URL != "" {
 		options.Alerts = alert.NewHookline(hookline.URL, hookline.Secret)
+	}
+	if cfg.Listen != "" {
+		// Opened here, so an address already in use stops Pulse at startup.
+		if options.Listener, err = net.Listen("tcp", cfg.Listen); err != nil {
+			return false, err
+		}
 	}
 	return true, app.Run(ctx, options)
 }
