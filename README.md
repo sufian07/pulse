@@ -8,6 +8,8 @@ One binary, standard library only.
 
 It remembers outages across restarts, sends alerts through [Hookline](https://github.com/sufian07/hookline), and serves a status page and Prometheus metrics.
 
+**Live:** [sufian07.github.io/pulse](https://sufian07.github.io/pulse/), updated every 3 hours by a [scheduled job](#running-it-without-a-server). The picture below is a demo with one site made to fail.
+
 ![The status page, showing one target up, one slow, one unreliable and one down](docs/status-page.jpg)
 
 ## Try it
