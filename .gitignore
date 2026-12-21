@@ -1,0 +1,8 @@
+/pulse
+/pulse.exe
+/bin/
+*.db
+*.db-*
+.env*
+!.env.example
+coverage.out
