@@ -6,7 +6,7 @@ An uptime checker in Go. It watches web addresses on a schedule and reports when
 
 One binary, standard library only.
 
-Status: checking and state tracking work. Remembering state across restarts, sending alerts to [Hookline](https://github.com/sufian07/hookline), and a status page with metrics are next.
+Status: checking, saved state and alerts through [Hookline](https://github.com/sufian07/hookline) work. A status page with metrics is next.
 
 ## Try it
 
@@ -22,6 +22,7 @@ go build ./cmd/pulse
 
 ```json
 {
+  "state_file": "pulse-state.json",
   "workers": 10,
   "rules": { "fail_after": 3, "slow_after": 3, "recover_after": 2 },
   "targets": [
@@ -32,6 +33,7 @@ go build ./cmd/pulse
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `state_file` | none | Where to remember state between runs. Without it, every restart starts from nothing |
 | `workers` | 10 | Most checks running at once |
 | `rules.fail_after` | 3 | Failures in a row before a target is **down** |
 | `rules.slow_after` | 3 | Slow answers in a row before it is **degraded** |
@@ -43,6 +45,35 @@ go build ./cmd/pulse
 
 Unknown settings are rejected, so a typo stops Pulse at startup instead of quietly turning a check off.
 
+## Alerts
+
+Pulse sends each change of state to a [Hookline](https://github.com/sufian07/hookline) source, which passes it on to whoever subscribes. Set both variables to turn alerts on:
+
+| Variable | Meaning |
+|---|---|
+| `PULSE_HOOKLINE_URL` | The source's ingest URL. It contains the source's token, so keep it private |
+| `PULSE_HOOKLINE_SECRET` | The source's signing secret |
+
+The event type is `target.down`, `target.degraded` or `target.up`. The body looks like this, where `lasted_seconds` is how long the previous state lasted, so for a recovery it is the length of the outage:
+
+```json
+{
+  "id": "JBSWY3DPEHPK3PXPJBSWY3DPEH",
+  "target": "shop",
+  "url": "https://shop.example.com/health",
+  "from": "down",
+  "to": "up",
+  "reason": "responding again",
+  "at": "2026-12-21T15:27:28Z",
+  "lasted_seconds": 660
+}
+```
+
+- **No alert lost:** a change of state and its alert are saved in one write, before sending.
+- **No alert doubled:** a resent alert keeps its idempotency key, so Hookline recognises it.
+- **Never out of order:** an alert that cannot be sent holds up the ones behind it. "Up" arriving before its "down" would be worse than arriving late. Waits between tries grow from 1 second to 5 minutes.
+- **Restarts are quiet:** with a `state_file`, an outage that was already reported is not reported again, and its length counts from before the restart.
+
 ## Design
 
 ```mermaid
@@ -51,7 +82,9 @@ flowchart LR
   S2[Schedule: target 2] --> J
   J --> W1[Worker] --> R((results))
   J --> W2[Worker] --> R
-  R --> T[Tracker per target] --> L[State changes]
+  R --> T[Tracker per target]
+  T -->|state + alert, one write| F[(State file)]
+  F --> D[Dispatcher] -->|signed| H[Hookline]
 ```
 
 - **Fixed worker pool:** many targets share a few workers, so a burst of slow sites cannot open unlimited connections.
@@ -59,6 +92,7 @@ flowchart LR
 - **Spread start:** first checks are spread over the interval instead of all firing together.
 - **Clean shutdown:** on Ctrl+C or SIGTERM, nothing new starts, running checks finish, and their results count.
 - **Pure state rules:** the tracker does no I/O and reads no clock, so its behaviour depends only on the results it is given.
+- **A file, not a database:** Pulse is the only writer and saves only when something changes. The file is replaced in one step, so a crash leaves the old version or the new one, never half of each.
 - **Honest outage length:** an outage is measured from its first failed check, not from when it was declared.
 
 ## Tests

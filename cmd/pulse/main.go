@@ -14,10 +14,10 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/sufian07/pulse/internal/alert"
+	"github.com/sufian07/pulse/internal/app"
 	"github.com/sufian07/pulse/internal/check"
 	"github.com/sufian07/pulse/internal/config"
-	"github.com/sufian07/pulse/internal/monitor"
-	"github.com/sufian07/pulse/internal/scheduler"
 )
 
 func main() {
@@ -53,38 +53,16 @@ func run(ctx context.Context, path string, once bool, out io.Writer) (healthy bo
 	if once {
 		return checkOnce(ctx, cfg, out), nil
 	}
-	watch(ctx, cfg, slog.New(slog.NewTextHandler(out, nil)))
-	return true, nil
-}
 
-// watch runs until ctx is cancelled, logging every change of state.
-func watch(ctx context.Context, cfg config.Config, log *slog.Logger) {
-	trackers := make(map[string]*monitor.Tracker, len(cfg.Targets))
-	for _, target := range cfg.Targets {
-		trackers[target.Name] = monitor.NewTracker(cfg.Rules)
+	options := app.Options{Config: cfg, Log: slog.New(slog.NewTextHandler(out, nil))}
+	hookline, err := config.HooklineFromEnv(os.Getenv)
+	if err != nil {
+		return false, err
 	}
-
-	log.Info("watching", "targets", len(cfg.Targets), "workers", cfg.Workers)
-	scheduler.Scheduler{
-		Workers: cfg.Workers,
-		Check:   check.New().Check,
-		OnResult: func(target check.Target, result check.Result) {
-			transition, changed := trackers[target.Name].Observe(result)
-			if !changed {
-				return
-			}
-			level := slog.LevelInfo
-			if transition.To == monitor.Down {
-				level = slog.LevelError
-			} else if transition.To == monitor.Degraded {
-				level = slog.LevelWarn
-			}
-			log.Log(ctx, level, "state changed", "target", target.Name,
-				"from", transition.From, "to", transition.To,
-				"reason", transition.Reason, "lasted", transition.Lasted.Round(time.Second))
-		},
-	}.Run(ctx, cfg.Targets)
-	log.Info("stopped")
+	if hookline.URL != "" {
+		options.Alerts = alert.NewHookline(hookline.URL, hookline.Secret)
+	}
+	return true, app.Run(ctx, options)
 }
 
 func checkOnce(ctx context.Context, cfg config.Config, out io.Writer) bool {
