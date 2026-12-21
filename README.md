@@ -69,7 +69,7 @@ The event type is `target.down`, `target.degraded` or `target.up`. The body look
 }
 ```
 
-- **No alert lost:** a change of state and its alert are saved in one write, before sending.
+- **Unsent alerts are kept:** with a `state_file`, a change of state and its alert are saved in one write before sending, so an alert survives a restart. Only one that Hookline refuses for good (400, 409, 413 or 422) is dropped, and that is logged.
 - **No alert doubled:** a resent alert keeps its idempotency key, so Hookline recognises it.
 - **Never out of order:** an alert that cannot be sent holds up the ones behind it. "Up" arriving before its "down" would be worse than arriving late. Waits between tries grow from 1 second to 5 minutes.
 - **Restarts are quiet:** with a `state_file`, an outage that was already reported is not reported again, and its length counts from before the restart.
