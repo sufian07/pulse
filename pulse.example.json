@@ -7,21 +7,21 @@
     {
       "name": "hookline",
       "url": "https://hookline-twph.onrender.com/up",
-      "interval": "30m",
+      "interval": "3h",
       "timeout": "90s",
       "slow_after": "3s"
     },
     {
       "name": "ledgerline",
       "url": "https://ledgerline-5omj.onrender.com/health",
-      "interval": "30m",
+      "interval": "3h",
       "timeout": "90s",
       "slow_after": "3s"
     },
     {
       "name": "ledgerline needs an API key",
       "url": "https://ledgerline-5omj.onrender.com/v1/accounts",
-      "interval": "30m",
+      "interval": "3h",
       "timeout": "90s",
       "expect_status": 401
     }

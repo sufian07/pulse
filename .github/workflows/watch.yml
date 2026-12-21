@@ -1,0 +1,98 @@
+# Pulse as a scheduled job: no server, and free for a public repository.
+#
+# Each run watches for a few minutes rather than checking once, because "down" takes
+# several failures in a row. It runs every 3 hours: the watched services are on a free
+# plan that shares 750 hours a month, and every visit keeps them awake for a while.
+name: Watch
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs share saved state, so they must not overlap.
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check the live services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Repository secrets. Without them, Pulse only logs, and the last step reports.
+      PULSE_HOOKLINE_URL: ${{ secrets.PULSE_HOOKLINE_URL }}
+      PULSE_HOOKLINE_SECRET: ${{ secrets.PULSE_HOOKLINE_SECRET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@ # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: CGO_ENABLED=0 go build -trimpath -o pulse ./cmd/pulse
+
+      # Caches cannot be changed, so every run saves a new one and restores the latest.
+      - name: Restore the state of the last run
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: state
+          key: pulse-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pulse-state-
+
+      - name: Watch
+        run: |
+          mkdir -p state
+          ./pulse -config deploy/github-actions.json -for 5m -export site
+
+      - name: Save the state for the next run
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: state
+          key: pulse-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Summary
+        run: |
+          {
+            echo "| Target | State | Since | Last answer | Recent checks that succeeded |"
+            echo "|---|---|---|---|---|"
+            jq -r '.targets[] | "| \(.name) | \(.state) | \(.since // "-") | \(.last_latency_ms) ms | \(.success_rate * 100 | floor)% of \(.recent_checks) |"' site/status.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      # A failed run makes GitHub send an email, which covers what Hookline cannot:
+      # having no alerts set up, and Hookline itself being down.
+      - name: Fail if something is wrong and nobody was told
+        run: |
+          if [ -z "$PULSE_HOOKLINE_URL" ]; then
+            down=$(jq -r '[.targets[] | select(.state == "down") | .name] | join(", ")' site/status.json)
+            if [ -n "$down" ]; then echo "::error::Down: $down"; exit 1; fi
+          else
+            unsent=$(jq '.pending_alerts // [] | length' state/pulse.json)
+            if [ "$unsent" -gt 0 ]; then echo "::error::$unsent alerts could not be sent"; exit 1; fi
+          fi
+
+  publish:
+    name: Publish the status page
+    needs: watch
+    # Set the repository variable PUBLISH_PAGE to true, and Pages to "GitHub Actions".
+    if: ${{ !cancelled() && vars.PUBLISH_PAGE == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

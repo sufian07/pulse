@@ -1,0 +1,27 @@
+{
+  "state_file": "state/pulse.json",
+  "targets": [
+    {
+      "name": "Hookline",
+      "url": "https://hookline-twph.onrender.com/up",
+      "interval": "90s",
+      "timeout": "80s",
+      "slow_after": "3s"
+    },
+    {
+      "name": "Ledgerline",
+      "url": "https://ledgerline-5omj.onrender.com/health",
+      "interval": "90s",
+      "timeout": "80s",
+      "slow_after": "3s"
+    },
+    {
+      "name": "Ledgerline asks for an API key",
+      "url": "https://ledgerline-5omj.onrender.com/v1/accounts",
+      "interval": "90s",
+      "timeout": "80s",
+      "slow_after": "3s",
+      "expect_status": 401
+    }
+  ]
+}

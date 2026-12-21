@@ -7,3 +7,5 @@
 !.env.example
 coverage.out
 pulse-state.json*
+/state/
+/site/

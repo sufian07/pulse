@@ -24,13 +24,20 @@ import (
 func main() {
 	path := flag.String("config", "pulse.json", "configuration file")
 	once := flag.Bool("once", false, "check every target once, print a table, and exit 1 if any failed")
+	duration := flag.Duration("for", 0, "stop after this long, such as 5m (default: keep running)")
+	export := flag.String("export", "", "when stopping, write the status page to this directory")
 	flag.Parse()
 
 	// The first Ctrl+C (or a container stop) shuts down cleanly; a second one kills.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop)
+	if *duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+		defer cancel()
+	}
 
-	healthy, err := run(ctx, *path, *once, os.Stdout)
+	healthy, err := run(ctx, *path, *once, *export, os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pulse:", err)
 		os.Exit(2)
@@ -40,7 +47,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, path string, once bool, out io.Writer) (healthy bool, err error) {
+func run(ctx context.Context, path string, once bool, exportDir string, out io.Writer) (healthy bool, err error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return false, err
@@ -55,7 +62,7 @@ func run(ctx context.Context, path string, once bool, out io.Writer) (healthy bo
 		return checkOnce(ctx, cfg, out), nil
 	}
 
-	options := app.Options{Config: cfg, Log: slog.New(slog.NewTextHandler(out, nil))}
+	options := app.Options{Config: cfg, ExportDir: exportDir, Log: slog.New(slog.NewTextHandler(out, nil))}
 	hookline, err := config.HooklineFromEnv(os.Getenv)
 	if err != nil {
 		return false, err
