@@ -16,6 +16,7 @@ import (
 
 	"github.com/sufian07/pulse/internal/alert"
 	"github.com/sufian07/pulse/internal/monitor"
+	"github.com/sufian07/pulse/internal/status"
 )
 
 // Target is the last known state of a target. URL is kept so that a name reused for
@@ -28,6 +29,9 @@ type Target struct {
 type contents struct {
 	Targets map[string]Target `json:"targets"`
 	Pending []alert.Event     `json:"pending_alerts"`
+	// History is saved only when Pulse stops, so a crash loses some of it. That costs
+	// a few bars on the status page, and spares a write for every check.
+	History map[string][]status.Point `json:"history,omitempty"`
 }
 
 // Store holds target states and the alerts still to be sent. It is safe for
@@ -88,7 +92,19 @@ func (s *Store) Record(name string, target Target, event *alert.Event) error {
 func (s *Store) Keep(names []string) error {
 	return s.update(func(data *contents) {
 		maps.DeleteFunc(data.Targets, func(name string, _ Target) bool { return !slices.Contains(names, name) })
+		maps.DeleteFunc(data.History, func(name string, _ []status.Point) bool { return !slices.Contains(names, name) })
 	})
+}
+
+// History returns the recent results saved for a target.
+func (s *Store) History(name string) []status.Point {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.History[name]
+}
+
+func (s *Store) SaveHistory(history map[string][]status.Point) error {
+	return s.update(func(data *contents) { data.History = history })
 }
 
 // Next returns the oldest alert still to be sent.

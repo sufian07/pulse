@@ -28,7 +28,9 @@ type Options struct {
 	Config   config.Config
 	Alerts   alert.Sender // nil: only log
 	Listener net.Listener // for the status page; nil: no page
-	Log      *slog.Logger
+	// ExportDir, if set, gets the status page as files when Pulse stops.
+	ExportDir string
+	Log       *slog.Logger
 }
 
 // Run watches the configured targets until ctx is cancelled.
@@ -48,6 +50,7 @@ func Run(ctx context.Context, options Options) error {
 		if saved, ok := store.Target(target.Name); ok && saved.URL == target.URL {
 			trackers[target.Name] = monitor.RestoreTracker(cfg.Rules, saved.Snapshot)
 			board.Restore(target.Name, saved.Snapshot)
+			board.RestoreHistory(target.Name, store.History(target.Name))
 			log.Info("restored", "target", target.Name, "state", saved.State, "since", saved.Since)
 		}
 	}
@@ -95,6 +98,13 @@ func Run(ctx context.Context, options Options) error {
 		},
 	}.Run(ctx, cfg.Targets)
 
+	history := make(map[string][]status.Point, len(names))
+	for _, target := range board.View() {
+		history[target.Name] = target.History
+	}
+	if err := store.SaveHistory(history); err != nil {
+		log.Error("could not save history", "error", err)
+	}
 	if options.Alerts != nil {
 		drain(store)
 	}
@@ -104,6 +114,9 @@ func Run(ctx context.Context, options Options) error {
 		log.Warn("stopping with unsent alerts", "first", event.Target, "saved", cfg.StateFile != "")
 	}
 	log.Info("stopped")
+	if options.ExportDir != "" {
+		return web.Export(options.ExportDir, board, time.Now())
+	}
 	return nil
 }
 

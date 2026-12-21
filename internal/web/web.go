@@ -33,7 +33,7 @@ func Handler(options Options) http.Handler {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		// Render first, so an error cannot leave half a page behind a 200.
 		var body bytes.Buffer
-		if err := page.Execute(&body, newPageData(options.Board.View(), options.Now())); err != nil {
+		if err := page.Execute(&body, newPageData(options.Board.View(), options.Now(), true)); err != nil {
 			http.Error(w, "could not render the page", http.StatusInternalServerError)
 			return
 		}
@@ -45,7 +45,7 @@ func Handler(options Options) http.Handler {
 	})
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(newAPIStatus(options.Board.View()))
+		_ = json.NewEncoder(w).Encode(newAPIStatus(options.Board.View(), options.Now()))
 	})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
@@ -75,6 +75,7 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 }
 
 type apiStatus struct {
+	Updated time.Time   `json:"updated"`
 	Targets []apiTarget `json:"targets"`
 }
 
@@ -88,8 +89,8 @@ type apiTarget struct {
 	RecentChecks  int           `json:"recent_checks"`
 }
 
-func newAPIStatus(targets []status.Target) apiStatus {
-	result := apiStatus{Targets: make([]apiTarget, len(targets))}
+func newAPIStatus(targets []status.Target, now time.Time) apiStatus {
+	result := apiStatus{Updated: now.UTC(), Targets: make([]apiTarget, len(targets))}
 	for i, target := range targets {
 		result.Targets[i] = apiTarget{
 			Name:          target.Name,

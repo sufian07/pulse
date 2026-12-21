@@ -2,16 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{{- if .Live}}
 <meta http-equiv="refresh" content="30">
+{{- end}}
 <title>{{.Summary}} · Pulse</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header class="summary {{.State}}">
     <h1>{{.Summary}}</h1>
-    <p>Updated {{.Updated}}. This page refreshes every 30 seconds.</p>
+    <p>Updated {{.Updated}}.{{if .Live}} This page refreshes every 30 seconds.{{end}}</p>
   </header>
   <ul class="targets">
     {{- range .Targets}}
@@ -34,7 +37,9 @@
     </li>
     {{- end}}
   </ul>
-  <footer><a href="/api/status">JSON</a> · <a href="/metrics">Metrics</a></footer>
+  <footer>
+    {{- if .Live}}<a href="api/status">JSON</a> · <a href="metrics">Metrics</a>{{else}}<a href="status.json">JSON</a>{{end}} · Watched by <a href="https://github.com/sufian07/pulse">Pulse</a>
+  </footer>
 </main>
 </body>
 </html>

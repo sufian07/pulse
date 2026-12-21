@@ -22,10 +22,10 @@ var Buckets = []time.Duration{
 // Point is one past result. It leaves out the error on purpose: errors can name
 // internal hosts, and what is here may end up on a public page.
 type Point struct {
-	At      time.Time
-	OK      bool
-	Slow    bool
-	Latency time.Duration
+	At      time.Time     `json:"at"`
+	OK      bool          `json:"ok"`
+	Slow    bool          `json:"slow,omitempty"`
+	Latency time.Duration `json:"latency_ns"`
 }
 
 // Target is everything known about one target.
@@ -90,6 +90,16 @@ func (b *Board) Restore(name string, snapshot monitor.Snapshot) {
 	defer b.mu.Unlock()
 	if e, ok := b.byName[name]; ok {
 		e.State, e.Since = snapshot.State, snapshot.Since
+	}
+}
+
+// RestoreHistory puts back recent results from before a restart. Totals stay at zero:
+// Prometheus expects counters to restart, and handles it.
+func (b *Board) RestoreHistory(name string, history []Point) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if e, ok := b.byName[name]; ok {
+		e.History = slices.Clone(history[max(0, len(history)-HistoryLength):])
 	}
 }
 

@@ -12,6 +12,7 @@ type pageData struct {
 	Summary string
 	State   monitor.State // the worst state of any target
 	Updated string
+	Live    bool // served by a running Pulse, rather than exported to files
 	Targets []pageTarget
 }
 
@@ -31,12 +32,12 @@ type pageBar struct {
 	Title string
 }
 
-func newPageData(targets []status.Target, now time.Time) pageData {
-	data := pageData{Updated: now.UTC().Format("2006-01-02 15:04:05 UTC")}
+func newPageData(targets []status.Target, now time.Time, live bool) pageData {
+	data := pageData{Live: live, Updated: now.UTC().Format("2006-01-02 15:04:05 UTC")}
 	count := map[monitor.State]int{}
 	for _, target := range targets {
 		count[target.State]++
-		data.Targets = append(data.Targets, newPageTarget(target, now))
+		data.Targets = append(data.Targets, newPageTarget(target, now, live))
 	}
 
 	total := len(targets)
@@ -61,7 +62,7 @@ func someAre(count, total int, what string) string {
 	return fmt.Sprintf("%d of %d targets %s %s", count, total, verb, what)
 }
 
-func newPageTarget(target status.Target, now time.Time) pageTarget {
+func newPageTarget(target status.Target, now time.Time, live bool) pageTarget {
 	result := pageTarget{Name: target.Name, State: target.State, Label: target.State.String()}
 	switch target.State {
 	case monitor.Unknown:
@@ -75,6 +76,10 @@ func newPageTarget(target status.Target, now time.Time) pageTarget {
 	if !target.LastCheck.IsZero() {
 		result.Latency = fmt.Sprintf("%d ms", target.LastLatency.Milliseconds())
 		result.LastCheck = inWords(now.Sub(target.LastCheck)) + " ago"
+		if !live {
+			// "A minute ago" would be wrong as soon as the file is read later.
+			result.LastCheck = target.LastCheck.UTC().Format("at 15:04 UTC on 2 January")
+		}
 		result.SuccessRate = fmt.Sprintf("%.0f%% of the last %d checks succeeded", target.SuccessRate()*100, len(target.History))
 	}
 	for _, point := range target.History {
