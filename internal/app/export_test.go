@@ -21,7 +21,7 @@ func TestShortRunsAddUp(t *testing.T) {
 	dir := t.TempDir()
 	recentChecks := func() int {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond) // several checks each, even on a slow machine
 		defer cancel()
 		err := app.Run(ctx, app.Options{
 			Config: config.Config{
