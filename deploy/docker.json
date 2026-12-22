@@ -1,0 +1,8 @@
+{
+  "listen": ":8080",
+  "state_file": "pulse-state.json",
+  "targets": [
+    { "name": "Hookline", "url": "https://hookline-twph.onrender.com/up", "interval": "90s", "timeout": "80s" },
+    { "name": "Ledgerline", "url": "https://ledgerline-5omj.onrender.com/health", "interval": "90s", "timeout": "80s" }
+  ]
+}

@@ -138,6 +138,17 @@ go test -race ./...
 
 The scheduler's tests use `testing/synctest`, which gives them a fake clock: ten minutes of 500 checks a minute run in well under a second, with the same result every time. CI also runs `go vet`, `govulncheck`, the race detector, the built binary against a real site, and Prometheus's own `promtool` on the metrics.
 
+## Docker
+
+Each push to `main` publishes an image for amd64 and arm64 to `ghcr.io/sufian07/pulse`. It holds only the static binary, certificates and time zones: no shell, and it runs as a non-root user. CI checks that each image is under 20 MB, runs it on both processors, and restarts it to check that its state survives in a volume.
+
+```sh
+docker run -d -p 8080:8080 -v "$PWD/deploy:/config:ro" -v pulse-state:/home/nonroot \
+  ghcr.io/sufian07/pulse -config /config/docker.json
+```
+
+[`deploy/docker.json`](deploy/docker.json) watches Hookline and Ledgerline and serves the status page on port 8080.
+
 ## License
 
 [MIT](LICENSE)

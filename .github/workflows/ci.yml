@@ -56,3 +56,66 @@ jobs:
           curl -sf http://127.0.0.1:8080/metrics | docker run --rm -i --entrypoint promtool \
             prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 check metrics
           kill -TERM %1 && wait %1
+
+  image:
+    name: Docker image for amd64 and arm64
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # to publish the image, on main only
+    env:
+      IMAGE: ghcr.io/sufian07/pulse
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build both, and load each to try it
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform linux/$arch --load --tag pulse:$arch .
+          done
+      - name: Under 20 MB, and without a shell
+        run: |
+          for arch in amd64 arm64; do
+            bytes=$(docker image inspect pulse:$arch --format '{{.Size}}')
+            echo "$arch: $((bytes / 1000)) kB" | tee -a "$GITHUB_STEP_SUMMARY"
+            test "$bytes" -lt 20000000
+            test "$(docker image inspect pulse:$arch --format '{{.Architecture}}')" = "$arch"
+          done
+          if docker run --rm --entrypoint sh pulse:amd64 -c true 2>/dev/null; then exit 1; fi
+      - name: Checks a real site on both processors
+        run: |
+          mkdir config
+          echo '{"targets":[{"name":"example","url":"https://example.com"}]}' > config/pulse.json
+          for arch in amd64 arm64; do
+            docker run --rm --platform linux/$arch --read-only -v "$PWD/config:/config:ro" pulse:$arch -once
+          done
+      - name: Serves the status page, keeps its state in a volume, and stops cleanly
+        run: |
+          echo '{"listen":":8080","state_file":"pulse-state.json","targets":[{"name":"example","url":"https://example.com","interval":"2s"}]}' > config/pulse.json
+          docker volume create state
+          docker run -d --name app --read-only -p 8080:8080 -v "$PWD/config:/config:ro" -v state:/home/nonroot pulse:amd64
+          for _ in $(seq 30); do curl -sf localhost:8080/ | grep -q "Everything is up" && break; sleep 1; done
+          curl -sf localhost:8080/healthz
+          user=$(docker inspect -f '{{.Config.User}}' app); echo "runs as $user"
+          case "$user" in nonroot|65532) ;; *) exit 1;; esac
+          docker stop --time 10 app
+          test "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0
+          docker start app
+          for _ in $(seq 30); do docker logs app 2>&1 | grep -q 'msg=restored' && break; sleep 1; done
+          docker logs app 2>&1 | grep 'msg=restored'
+          docker stop app
+      - name: Logs
+        if: failure()
+        run: docker logs app 2>&1 | tail -n 40 || true
+      - name: Publish to GitHub Packages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --tag "$IMAGE:latest" --tag "$IMAGE:${GITHUB_SHA::7}" .
