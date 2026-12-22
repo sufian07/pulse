@@ -15,5 +15,5 @@ COPY --from=build /pulse /pulse
 # A relative state_file in the configuration is kept here; mount a volume to keep it.
 WORKDIR /home/nonroot
 EXPOSE 8080
-ENTRYPOINT ["/pulse"]
-CMD ["-config", "/config/pulse.json"]
+# Options given to docker run are added, such as -once; a later -config replaces this one.
+ENTRYPOINT ["/pulse", "-config", "/config/pulse.json"]
