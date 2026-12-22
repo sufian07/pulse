@@ -137,3 +137,7 @@ go test -race ./...
 ```
 
 The scheduler's tests use `testing/synctest`, which gives them a fake clock: ten minutes of 500 checks a minute run in well under a second, with the same result every time. CI also runs `go vet`, `govulncheck`, the race detector, the built binary against a real site, and Prometheus's own `promtool` on the metrics.
+
+## License
+
+[MIT](LICENSE)
