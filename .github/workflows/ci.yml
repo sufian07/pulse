@@ -53,6 +53,7 @@ jobs:
           for _ in $(seq 30); do curl -sf http://127.0.0.1:8080/metrics | grep -q 'pulse_target_up{.*} 1' && break; sleep 1; done
           curl -sf http://127.0.0.1:8080/healthz
           curl -sf http://127.0.0.1:8080/ | grep -q "Everything is up"
+          for file in style.css b612.woff2 icon.svg; do curl -sf "http://127.0.0.1:8080/$file" > /dev/null; done
           curl -sf http://127.0.0.1:8080/metrics | docker run --rm -i --entrypoint promtool \
             prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 check metrics
           kill -TERM %1 && wait %1

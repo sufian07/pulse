@@ -1,45 +1,63 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="{{.State}}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{- if .Live}}
 <meta http-equiv="refresh" content="30">
 {{- end}}
 <title>{{.Summary}} · Pulse</title>
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header>
+  <h1>{{.Summary}}</h1>
+  <p>
+    {{- if .Live}}<svg class="countdown" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path d="M0 0V-7"/></svg>{{end -}}
+    <span>Updated {{.Updated}}.{{if .Live}} This page refreshes every 30 seconds.{{end}}</span>
+  </p>
+</header>
 <main>
-  <header class="summary {{.State}}">
-    <h1>{{.Summary}}</h1>
-    <p>Updated {{.Updated}}.{{if .Live}} This page refreshes every 30 seconds.{{end}}</p>
-  </header>
   <ul class="targets">
     {{- range .Targets}}
     <li>
-      <div class="line">
-        <h2>{{.Name}}</h2>
-        <span class="state {{.State}}">{{.Label}}{{with .For}} for {{.}}{{end}}</span>
-      </div>
-      {{- if .Bars}}
-      <div class="bars" role="img" aria-label="{{.SuccessRate}}">
-        {{- range .Bars}}<i class="{{.Kind}}" title="{{.Title}}"></i>{{end -}}
-      </div>
-      <p class="details">
-        <span>{{.SuccessRate}}</span>
-        <span>{{.Latency}}, checked {{.LastCheck}}</span>
-      </p>
+      <svg class="dial {{.State}}" viewBox="-105 -110 210 215" role="img" aria-label="{{.Spoken}}">
+        <circle class="face" r="104"/>
+        <path class="newest" d="M-5 -110H5L0 -99z"/>
+        {{- range .Marks}}
+        <g class="{{.Kind}}" transform="rotate({{.Angle}})">
+          {{- with .Title}}<title>{{.}}</title>{{end}}
+          {{- if eq .Kind "bad"}}<circle cy="-82" r="4.2"/>{{else}}<path d="M0 -92V-{{.Inner}}"/>{{end -}}
+        </g>
+        {{- end}}
+        <text class="reading" y="6">{{.Reading}}</text>
+        <text class="unit" y="25">{{.Unit}}</text>
+      </svg>
+      <h2>{{.Name}}</h2>
+      <p class="state {{.State}}">{{.Label}}{{with .For}} for {{.}}{{end}}</p>
+      {{- if .SuccessRate}}
+      <p>{{.SuccessRate}}</p>
+      <p>Last checked {{.LastCheck}}</p>
       {{- else}}
-      <p class="details"><span>Not checked yet</span></p>
+      <p>Not checked yet</p>
       {{- end}}
     </li>
     {{- end}}
   </ul>
-  <footer>
-    {{- if .Live}}<a href="api/status">JSON</a> · <a href="metrics">Metrics</a>{{else}}<a href="status.json">JSON</a>{{end}} · Watched by <a href="https://github.com/sufian07/pulse">Pulse</a>
-  </footer>
+  <section class="legend">
+    <h2>Reading a dial</h2>
+    <ul>
+      <li><svg viewBox="-6 -20 12 40" aria-hidden="true"><path class="good" d="M0 -6V6"/></svg> One check, newest at the top and older ones to its left. A longer mark is a slower answer.</li>
+      <li><svg viewBox="-6 -20 12 40" aria-hidden="true"><path class="slow" d="M0 -14V14"/></svg> Slower than this target is allowed to be.</li>
+      <li><svg viewBox="-6 -20 12 40" aria-hidden="true"><circle class="bad" r="4.2"/></svg> Failed. A single one raises no alarm.</li>
+    </ul>
+  </section>
 </main>
+<footer>
+  {{if .Live}}<a href="api/status">JSON</a> <a href="metrics">Metrics</a>{{else}}<a href="status.json">JSON</a>{{end}}
+  <span>Watched by <a href="https://github.com/sufian07/pulse">Pulse</a></span>
+</footer>
 </body>
 </html>

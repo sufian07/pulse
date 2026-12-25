@@ -34,15 +34,17 @@ func TestExport(t *testing.T) {
 		return string(raw)
 	}
 	page := read("index.html")
-	wantAll(t, page, "1 of 1 targets is down", "Updated 2026-01-01 14:00:00 UTC", "checked at 13:59 UTC on 1 January", `href="status.json"`)
+	wantAll(t, page, "1 of 1 targets is down", "Updated 2026-01-01 14:00:00 UTC", "Last checked at 13:59 UTC on 1 January", `href="status.json"`)
 	// The files may be served from a subfolder, and nobody updates "a minute ago" in them.
 	for _, wrong := range []string{`href="/`, "ago", `http-equiv="refresh"`, "every 30 seconds", "metrics", "10.0.0.7"} {
 		if strings.Contains(page, wrong) {
 			t.Errorf("the page contains %q", wrong)
 		}
 	}
-	if !strings.Contains(read("style.css"), ".targets") {
-		t.Error("style.css is missing or empty")
+	for _, name := range []string{"style.css", "b612.woff2", "icon.svg"} {
+		if !strings.Contains(page+read("style.css"), name) || read(name) == "" {
+			t.Errorf("%s is not used, or is empty", name)
+		}
 	}
 	var data struct {
 		Updated time.Time `json:"updated"`

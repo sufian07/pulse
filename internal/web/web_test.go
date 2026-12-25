@@ -68,9 +68,21 @@ func TestStatusPage(t *testing.T) {
 	if response.StatusCode != 200 || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") {
 		t.Errorf("%d %s", response.StatusCode, response.Header.Get("Content-Type"))
 	}
-	wantAll(t, body, "1 of 2 targets is down", "shop", "1h 30m", "blog", "300 ms")
+	wantAll(t, body, "1 of 2 targets is down", "shop", "1h 30m", "blog", "300 ms", ">300</text>", ">failed</text>")
 	if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "default-src 'none'") {
 		t.Errorf("Content-Security-Policy = %q", policy)
+	}
+}
+
+func TestThePageCanLoadAllItUses(t *testing.T) {
+	for path, kind := range map[string]string{"/style.css": "text/css", "/b612.woff2": "font/woff2", "/icon.svg": "image/svg+xml"} {
+		response, body := get(t, handler(t), path)
+		if response.StatusCode != 200 || !strings.HasPrefix(response.Header.Get("Content-Type"), kind) || body == "" {
+			t.Errorf("%s = %d %s", path, response.StatusCode, response.Header.Get("Content-Type"))
+		}
+	}
+	if _, body := get(t, handler(t), "/"); strings.Contains(body, "style=") || strings.Contains(body, "<script") {
+		t.Error("the page contains something its own security headers block")
 	}
 }
 

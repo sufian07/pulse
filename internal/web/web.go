@@ -10,14 +10,18 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/sufian07/pulse/internal/monitor"
 	"github.com/sufian07/pulse/internal/status"
 )
 
-//go:embed page.html style.css
+//go:embed page.html style.css b612.woff2 icon.svg
 var files embed.FS
+
+// assets are what the page loads, by paths relative to it.
+var assets = []string{"style.css", "b612.woff2", "icon.svg"}
 
 var page = template.Must(template.ParseFS(files, "page.html"))
 
@@ -40,9 +44,14 @@ func Handler(options Options) http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = body.WriteTo(w)
 	})
-	mux.HandleFunc("GET /style.css", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, files, "style.css")
-	})
+	for _, name := range assets {
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(name, ".woff2") {
+				w.Header().Set("Content-Type", "font/woff2") // not every system knows it
+			}
+			http.ServeFileFS(w, r, files, name)
+		})
+	}
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(newAPIStatus(options.Board.View(), options.Now()))
@@ -66,7 +75,7 @@ func Handler(options Options) http.Handler {
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
-		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		header.Set("X-Content-Type-Options", "nosniff")
 		header.Set("Referrer-Policy", "no-referrer")
 		header.Set("Cache-Control", "no-store")

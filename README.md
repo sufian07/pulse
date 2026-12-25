@@ -10,7 +10,7 @@ It remembers outages across restarts, sends alerts through [Hookline](https://gi
 
 **Live:** [sufian07.github.io/pulse](https://sufian07.github.io/pulse/), updated every 3 hours by a [scheduled job](#running-it-without-a-server). The picture below is a demo with one site made to fail.
 
-![The status page, showing one target up, one slow, one unreliable and one down](docs/status-page.jpg)
+![The status page: four dials on a red page, with one target up, one slow, one unreliable and one down](docs/status-page.jpg)
 
 ## Try it
 
@@ -86,16 +86,18 @@ With `listen` set, Pulse serves:
 
 | Path | What |
 |---|---|
-| `/` | A status page with the last 60 checks of each target. No JavaScript |
+| `/` | A status page with a dial for each target. No JavaScript |
 | `/api/status` | The same as JSON |
 | `/metrics` | Prometheus metrics: `pulse_target_up`, `pulse_target_degraded`, `pulse_checks_total`, `pulse_check_duration_seconds` and `pulse_alerts_pending` |
 | `/healthz` | Whether Pulse itself keeps checking: 503 if a target has gone unchecked for more than two intervals and a timeout |
+
+The page takes the colour of the worst state, green, yellow or red, so it can be read from across a room. Pulse keeps 60 checks of each target and a clock has 60 marks, so each check is one mark on that target's dial, with the newest at the top. A slower answer is a longer mark, growing with every tenfold, so 50 ms and 5 s can share a dial. A failed check is a red dot.
 
 There is no login, so anyone who can reach the address can read it. For that reason, none of these show target addresses or error texts, which can name internal hosts; those are only in the log. Target names are shown.
 
 With a `state_file`, the last 60 checks survive a clean restart too. The counters in `/metrics` start again from zero, as Prometheus expects.
 
-`-export DIR` writes the page, its style sheet and `status.json` to a directory when Pulse stops, for any static web host.
+`-export DIR` writes the page, the files it uses and `status.json` to a directory when Pulse stops, for any static web host.
 
 ## Running it without a server
 
@@ -151,4 +153,4 @@ docker run -d -p 8080:8080 -v "$PWD/deploy:/config:ro" -v pulse-state:/home/nonr
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The headings use [B612](https://github.com/polarsys/b612), a typeface made for cockpit screens, under the [SIL Open Font License](internal/web/b612-LICENSE.txt).
